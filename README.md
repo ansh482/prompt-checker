@@ -1,6 +1,6 @@
 # Prompt Checker
 
-A small Streamlit app that scores a prompt against 20 prompt-engineering standards and rewrites it for you, using Llama 3.3 70B on Groq.
+A small Streamlit app that scores a prompt against 20 prompt-engineering standards and rewrites it for you, using GPT-OSS 120B on Groq.
 
 ## What it does
 - Paste a prompt and get a score out of 20
@@ -10,7 +10,7 @@ A small Streamlit app that scores a prompt against 20 prompt-engineering standar
 
 ## Tech
 - Python and Streamlit
-- Groq API (`llama-3.3-70b-versatile`)
+- Groq API (`openai/gpt-oss-120b`)
 - python-dotenv for configuration
 
 ## Run it locally

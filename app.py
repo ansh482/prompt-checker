@@ -1,4 +1,6 @@
+import logging
 import streamlit as st
+from groq import GroqError
 from checker import check_prompt
 
 st.set_page_config(page_title="Prompt Checker", page_icon="✅", layout="centered")
@@ -12,9 +14,17 @@ if st.button("Check My Prompt", use_container_width=True):
     if not user_prompt.strip():
         st.warning("Please enter a prompt first.")
     else:
-        with st.spinner("Groq is evaluating your prompt against 20 standards..."):
-            result = check_prompt(user_prompt)
-        score_text = result["score"] or "0/20"
+        try:
+            with st.spinner("Groq is evaluating your prompt against 20 standards..."):
+                result = check_prompt(user_prompt)
+        except GroqError:
+            logging.exception("Groq request failed")
+            st.error("Groq couldn't check your prompt. Try again in a minute. If it keeps failing, the app's log has the reason.")
+            st.stop()
+        score_text = result["score"]
+        if score_text is None:
+            st.warning("Groq didn't return a score this time. Please try again.")
+            st.stop()
         score_num = int(score_text.split("/")[0])
         st.markdown(f"## Score: `{score_text}`")
         if score_num >= 15:
