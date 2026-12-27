@@ -1,8 +1,12 @@
 import os
+import re
 from groq import Groq
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# Groq retires models regularly: https://console.groq.com/docs/deprecations
+MODEL = "openai/gpt-oss-120b"
 
 STANDARDS = [
     "Has a clear role or persona (e.g. Act as a...)",
@@ -26,6 +30,19 @@ STANDARDS = [
     "Mentions the domain or field of expertise",
     "Is self-contained (no missing info)"
 ]
+
+def clean_headings(text: str) -> str:
+    """Turn **ANALYSIS:** or ## ANALYSIS: back into ANALYSIS:, which app.py splits on."""
+    return re.sub(r"^#* *\**(SCORES|OVERALL_SCORE|ANALYSIS|IMPROVED_PROMPT)\**:\** *$", r"\1:", text, flags=re.MULTILINE)
+
+
+def parse_score(text: str) -> str | None:
+    """Read the score from styles like 15/20, [15/20], **15/20** or 15 out of 20."""
+    match = re.search(r"OVERALL_SCORE\W*(\d+)", text)
+    if match and int(match.group(1)) <= len(STANDARDS):
+        return f"{match.group(1)}/{len(STANDARDS)}"
+    return None
+
 
 def check_prompt(user_prompt: str) -> dict:
     client = Groq(api_key=os.getenv("GROQ_API_KEY"))
@@ -70,15 +87,12 @@ IMPROVED_PROMPT:
 [Full rewritten prompt]"""
 
     response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model=MODEL,
         messages=[{"role": "user", "content": meta_prompt}],
-        max_tokens=2000,
+        # This model reasons before it answers, and the reasoning counts towards the limit.
+        max_completion_tokens=4000,
+        reasoning_effort="low",
         temperature=0.3
     )
-    response_text = response.choices[0].message.content
-    score = None
-    for line in response_text.split("\n"):
-        if "OVERALL_SCORE:" in line:
-            score = line.split(":")[1].strip()
-            break
-    return {"raw_response": response_text, "score": score}
+    response_text = clean_headings(response.choices[0].message.content or "")
+    return {"raw_response": response_text, "score": parse_score(response_text)}
